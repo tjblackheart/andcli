@@ -1,6 +1,8 @@
 package config
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,6 +105,99 @@ func TestConfig_mergeExisting(t *testing.T) {
 			}
 
 			os.Remove(path)
+		})
+	}
+}
+
+func TestConfig_mergeExistingDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+
+	tests := []struct {
+		name  string
+		raw   string
+		check func(t *testing.T, cfg *Config)
+	}{
+		{
+			"missing session timeout keeps default",
+			"file: /tmp/test.json\ntype: aegis\n",
+			func(t *testing.T, cfg *Config) {
+				if cfg.SessionTimeout != 300 {
+					t.Errorf("SessionTimeout = %d, want 300", cfg.SessionTimeout)
+				}
+				if !cfg.Options.ShowUsernames || cfg.Options.ShowTokens {
+					t.Errorf("Options = %#v, want defaults", cfg.Options)
+				}
+			},
+		},
+		{
+			"explicit zero session timeout stays disabled",
+			"file: /tmp/test.json\ntype: aegis\nsession_timeout: 0\n",
+			func(t *testing.T, cfg *Config) {
+				if cfg.SessionTimeout != 0 {
+					t.Errorf("SessionTimeout = %d, want 0", cfg.SessionTimeout)
+				}
+			},
+		},
+		{
+			"partial options keep username default",
+			"file: /tmp/test.json\ntype: aegis\noptions:\n  show_tokens: true\n",
+			func(t *testing.T, cfg *Config) {
+				if !cfg.Options.ShowUsernames || !cfg.Options.ShowTokens {
+					t.Errorf("Options = %#v, want both enabled", cfg.Options)
+				}
+			},
+		},
+		{
+			"explicit show_usernames false",
+			"file: /tmp/test.json\ntype: aegis\noptions:\n  show_usernames: false\n",
+			func(t *testing.T, cfg *Config) {
+				if cfg.Options.ShowUsernames || cfg.Options.ShowTokens {
+					t.Errorf("Options = %#v, want both disabled", cfg.Options)
+				}
+			},
+		},
+		{
+			"partial theme uses defaults",
+			"file: /tmp/test.json\ntype: aegis\ntheme:\n  base: \"#111111\"\n",
+			func(t *testing.T, cfg *Config) {
+				if cfg.Theme.Base != "#111111" {
+					t.Errorf("Theme.Base = %q, want #111111", cfg.Theme.Base)
+				}
+				if cfg.Theme.Green != DefaultTheme.Green ||
+					cfg.Theme.Yellow != DefaultTheme.Yellow ||
+					cfg.Theme.Red != DefaultTheme.Red ||
+					cfg.Theme.Grey != DefaultTheme.Grey ||
+					cfg.Theme.Black != DefaultTheme.Black ||
+					cfg.Theme.White != DefaultTheme.White {
+					t.Errorf("Theme = %#v, want missing colors from defaults", cfg.Theme)
+				}
+				if DefaultTheme.Base != "#39A02E" {
+					t.Errorf("DefaultTheme.Base = %q, mutated", DefaultTheme.Base)
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := os.WriteFile(path, []byte(tt.raw), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			cfg := defaultConfig(path)
+			old := log.Writer()
+			var buf bytes.Buffer
+			log.SetOutput(&buf)
+			t.Cleanup(func() { log.SetOutput(old) })
+
+			if err := cfg.mergeExisting(); err != nil {
+				t.Fatal(err)
+			}
+
+			tt.check(t, cfg)
+			if buf.Len() != 0 {
+				t.Errorf("mergeExisting() logged %q, want no output", buf.String())
+			}
 		})
 	}
 }
