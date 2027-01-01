@@ -20,7 +20,7 @@ type (
 	}
 )
 
-// New inits a new Clipboard instance with a given comand string.
+// New inits a new Clipboard instance with a given command string.
 // If nothing is provided, it falls back to available system tools.
 func New(s string) *Clipboard {
 	cb := &Clipboard{cmd: "", args: make([]string, 0)}
