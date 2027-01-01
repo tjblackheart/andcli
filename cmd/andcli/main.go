@@ -26,6 +26,8 @@ import (
 	_ "github.com/tjblackheart/andcli/v2/internal/vaults/twofas"
 )
 
+type andcli struct{ cfg *config.Config }
+
 func main() {
 	log.SetFlags(0)
 
@@ -34,59 +36,64 @@ func main() {
 		log.Fatalln(err)
 	}
 
-	vault, err := open(cfg)
+	ac := &andcli{cfg: cfg}
+	if err := ac.run(); err != nil {
+		log.Fatalln(err)
+	}
+}
+
+func (ac *andcli) run() error {
+	vault, err := ac.open()
 	if err != nil {
-		log.Fatalf("Error reading file: %s\n", err)
+		return fmt.Errorf("error reading file: %w", err)
 	}
 
 	entries := vault.Entries()
-	if cfg.Query() != "" {
-		entry, err := vaults.Find(cfg.Query(), entries)
+
+	if ac.cfg.Query() != "" {
+		entry, err := vaults.Find(ac.cfg.Query(), entries)
 		if err != nil {
-			log.Fatalln(err)
+			return err
 		}
 
 		token, exp := entry.GenerateTOTP()
 		until := max(exp-time.Now().Unix(), 0)
 
 		fmt.Printf("%s %s %ds\n", entry.Issuer, token, until)
-		os.Exit(0)
+	} else {
+		m := model.New(entries, ac.cfg)
+		if _, err := tea.NewProgram(m).Run(); err != nil {
+			return err
+		}
 	}
 
-	m := model.New(entries, cfg)
-	if _, err := tea.NewProgram(m).Run(); err != nil {
-		log.Fatalln(err)
-	}
-
-	if err := cfg.Persist(); err != nil {
-		log.Fatalln(err)
-	}
+	return ac.cfg.Persist()
 }
 
-func open(cfg *config.Config) (vaults.Vault, error) {
-	name := cfg.File
+func (ac *andcli) open() (vaults.Vault, error) {
+	name := ac.cfg.File
 	if _, ok := os.LookupEnv("ANDCLI_HIDE_ABSPATH"); ok {
-		name = filepath.Base(cfg.File)
+		name = filepath.Base(ac.cfg.File)
 	}
 	log.Printf("Opening %s ...", name)
 
-	pw, err := password(cfg.PasswdStdin())
+	pw, err := ac.password()
 	if err != nil {
 		return nil, err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), cfg.DecryptionTimeoutD())
+	ctx, cancel := context.WithTimeout(context.Background(), ac.cfg.DecryptionTimeoutD())
 	defer cancel()
 
 	s := spinner.Brew.SetSuffix("Decrypting ...")
 	s.Start()
 	defer s.Stop()
 
-	return vaults.Open(ctx, cfg.File, pw, cfg.Type)
+	return vaults.Open(ctx, ac.cfg.File, pw, ac.cfg.Type)
 }
 
-func password(piped bool) ([]byte, error) {
-	if !piped {
+func (ac *andcli) password() ([]byte, error) {
+	if !ac.cfg.PasswdStdin() {
 		return input.Hidden("Password: ")
 	}
 
