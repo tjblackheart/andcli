@@ -18,18 +18,7 @@ func TestRunPersistsConfigOnSuccess(t *testing.T) {
 		t.Fatalf("run() error = %v", err)
 	}
 
-	b, err := os.ReadFile(cfgPath)
-	if err != nil {
-		t.Fatalf("config file was not written: %v", err)
-	}
-
-	got := string(b)
-	if !strings.Contains(got, "type: andotp") {
-		t.Errorf("config missing type: %q", got)
-	}
-	if !strings.Contains(got, "andotp_test.json.aes") {
-		t.Errorf("config missing vault file: %q", got)
-	}
+	assertConfigPersisted(t, cfgPath)
 }
 
 func TestRunDoesNotPersistOnOpenError(t *testing.T) {
@@ -44,15 +33,50 @@ func TestRunDoesNotPersistOnOpenError(t *testing.T) {
 	}
 }
 
-func TestRunDoesNotPersistOnQueryError(t *testing.T) {
+func TestRunPersistsConfigOnQueryError(t *testing.T) {
 	app, cfgPath := setupApp(t, "andcli-test", "definitely-no-match")
 
 	if err := app.run(); err == nil {
 		t.Fatal("run() error = nil, want an error")
 	}
 
+	assertConfigPersisted(t, cfgPath)
+}
+
+func TestConfigValidationErrorDoesNotPersist(t *testing.T) {
+	home := t.TempDir()
+	xdg := filepath.Join(home, "xdg")
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+
+	oldArgs := os.Args
+	os.Args = []string{"andcli", "-t", "andotp", filepath.Join(home, "missing.vault")}
+	t.Cleanup(func() { os.Args = oldArgs })
+
+	if _, err := config.Create(); err == nil {
+		t.Fatal("config.Create() error = nil, want an error")
+	}
+
+	cfgPath := filepath.Join(xdg, "andcli", "config.yaml")
 	if _, err := os.Stat(cfgPath); !os.IsNotExist(err) {
-		t.Fatalf("config file exists after failed query: %v", err)
+		t.Fatalf("config file exists after config validation error: %v", err)
+	}
+}
+
+func assertConfigPersisted(t *testing.T, cfgPath string) {
+	t.Helper()
+
+	b, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatalf("config file was not written: %v", err)
+	}
+
+	got := string(b)
+	if !strings.Contains(got, "type: andotp") {
+		t.Errorf("config missing type: %q", got)
+	}
+	if !strings.Contains(got, "andotp_test.json.aes") {
+		t.Errorf("config missing vault file: %q", got)
 	}
 }
 

@@ -48,6 +48,10 @@ func (ac *andcli) run() error {
 		return fmt.Errorf("error reading file: %w", err)
 	}
 
+	if err := ac.cfg.Persist(); err != nil {
+		return fmt.Errorf("save config: %w", err)
+	}
+
 	entries := vault.Entries()
 
 	if ac.cfg.Query() != "" {
@@ -60,14 +64,14 @@ func (ac *andcli) run() error {
 		until := max(exp-time.Now().Unix(), 0)
 
 		fmt.Printf("%s %s %ds\n", entry.Issuer, token, until)
-	} else {
-		m := model.New(entries, ac.cfg)
-		if _, err := tea.NewProgram(m).Run(); err != nil {
-			return err
-		}
+
+		return nil
 	}
 
-	return ac.cfg.Persist()
+	m := model.New(entries, ac.cfg)
+	_, err = tea.NewProgram(m).Run()
+
+	return err
 }
 
 func (ac *andcli) open() (vaults.Vault, error) {
