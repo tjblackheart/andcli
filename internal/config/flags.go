@@ -17,7 +17,7 @@ var (
 	cmd               = set.StringP("clipboard-cmd", "c", "", "A custom clipboard command, including args (xclip, wl-copy, pbcopy etc.)")
 	pwstdin           = set.Bool("passwd-stdin", false, "Read the vault password from stdin. If set, skips the password input.")
 	query             = set.StringP("query", "q", "", "Query the vault directly and skip TUI functionality")
-	version           = set.BoolP("version", "v", false, "Prints version info and exits")
+	version           = set.BoolP("version", "v", false, "Print version info and exit")
 	decryptionTimeout = set.Int("timeout", 5, "Timeout for decrypting the vault file, in seconds")
 	sessionTimeout    = set.Int("session-timeout", 300, "Auto-close after N seconds of inactivity (0=disabled)")
 	help              = set.BoolP("help", "h", false, "Show this help")

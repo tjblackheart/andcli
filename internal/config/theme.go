@@ -33,46 +33,30 @@ var hexRx = regexp.MustCompile(`^#([a-fA-F0-9]{6}|[a-fA-F0-9]{3})$`)
 func (t *Theme) validate() {
 	invalid := []string{}
 
-	if !hexRx.MatchString(t.Base) {
-		t.Base = DefaultTheme.Base
-		invalid = append(invalid, "base")
+	color := func(name string, dst *string, fallback string) {
+		if *dst == "" {
+			*dst = fallback
+			return
+		}
+
+		if !hexRx.MatchString(*dst) {
+			*dst = fallback
+			invalid = append(invalid, name)
+		}
 	}
 
-	if !hexRx.MatchString(t.Green) {
-		t.Green = DefaultTheme.Green
-		invalid = append(invalid, "green")
-	}
-
-	if !hexRx.MatchString(t.Yellow) {
-		t.Yellow = DefaultTheme.Yellow
-		invalid = append(invalid, "yellow")
-	}
-
-	if !hexRx.MatchString(t.Red) {
-		t.Red = DefaultTheme.Red
-		invalid = append(invalid, "red")
-	}
-
-	if !hexRx.MatchString(t.Grey) {
-		t.Grey = DefaultTheme.Grey
-		invalid = append(invalid, "grey")
-	}
-
-	if !hexRx.MatchString(t.Black) {
-		t.Black = DefaultTheme.Black
-		invalid = append(invalid, "black")
-	}
-
-	if !hexRx.MatchString(t.White) {
-		t.White = DefaultTheme.White
-		invalid = append(invalid, "white")
-	}
+	color("base", &t.Base, DefaultTheme.Base)
+	color("green", &t.Green, DefaultTheme.Green)
+	color("yellow", &t.Yellow, DefaultTheme.Yellow)
+	color("red", &t.Red, DefaultTheme.Red)
+	color("grey", &t.Grey, DefaultTheme.Grey)
+	color("black", &t.Black, DefaultTheme.Black)
+	color("white", &t.White, DefaultTheme.White)
 
 	if len(invalid) > 0 {
-		msg := "Theme errors where found and substituted by fallbacks"
 		log.Printf(
-			"%s: %s. Invalid fields: %s\n",
-			buildinfo.AppName, msg, strings.Join(invalid, ", "),
+			"%s: Theme errors were found and substituted by fallbacks. Invalid fields: %s\n",
+			buildinfo.AppName, strings.Join(invalid, ", "),
 		)
 	}
 }

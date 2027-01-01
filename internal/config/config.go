@@ -55,15 +55,7 @@ func create(dir string) (*Config, error) {
 		return nil, err
 	}
 
-	cfg := &Config{
-		path: filepath.Join(path, cfgFileName),
-		Options: &Opts{
-			ShowUsernames: true,
-			ShowTokens:    false,
-		},
-		Theme:          &DefaultTheme,
-		SessionTimeout: 300,
-	}
+	cfg := defaultConfig(filepath.Join(path, cfgFileName))
 
 	if err := cfg.mergeExisting(); err != nil {
 		return nil, err
@@ -157,22 +149,11 @@ func (cfg *Config) mergeExisting() error {
 		return err
 	}
 
-	existing := new(Config)
-	if err := yaml.Unmarshal(b, existing); err != nil {
+	if err := yaml.Unmarshal(b, cfg); err != nil {
 		return err
 	}
 
-	cfg.File = existing.File
-	cfg.Type = existing.Type
-	cfg.ClipboardCmd = existing.ClipboardCmd
-	cfg.SessionTimeout = existing.SessionTimeout
-
-	if existing.Options != nil {
-		cfg.Options = existing.Options
-	}
-
-	if existing.Theme != nil {
-		cfg.Theme = existing.Theme
+	if cfg.Theme != nil {
 		cfg.Theme.validate()
 	}
 
@@ -224,4 +205,18 @@ func resolve(dir string) string {
 		}
 	}
 	return dir
+}
+
+func defaultConfig(path string) *Config {
+	theme := DefaultTheme
+
+	return &Config{
+		path: path,
+		Options: &Opts{
+			ShowUsernames: true,
+			ShowTokens:    false,
+		},
+		Theme:          &theme,
+		SessionTimeout: 300,
+	}
 }
