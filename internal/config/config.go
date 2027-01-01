@@ -72,7 +72,7 @@ func create(dir string) (*Config, error) {
 	return cfg, nil
 }
 
-func (cfg Config) Persist() error {
+func (cfg *Config) Persist() error {
 	if !cfg.dirty {
 		return nil
 	}
@@ -118,22 +118,22 @@ func (cfg Config) Persist() error {
 }
 
 // Returns true if the flag option "passwd-stdin" was set.
-func (cfg Config) PasswdStdin() bool {
+func (cfg *Config) PasswdStdin() bool {
 	return cfg.passwordFromStdin
 }
 
 // Returns the sanitized value from the "query" flag.
-func (cfg Config) Query() string {
+func (cfg *Config) Query() string {
 	return strings.Trim(strings.ToValidUTF8(cfg.query, ""), " \r\n\t")
 }
 
 // Returns the timeout value as time.Duration.
-func (cfg Config) DecryptionTimeoutD() time.Duration {
+func (cfg *Config) DecryptionTimeoutD() time.Duration {
 	return time.Duration(cfg.timeout * int(time.Second))
 }
 
 // Returns the session timeout value as time.Duration.
-func (cfg Config) SessionTimeoutD() time.Duration {
+func (cfg *Config) SessionTimeoutD() time.Duration {
 	return time.Duration(cfg.SessionTimeout * int(time.Second))
 }
 
